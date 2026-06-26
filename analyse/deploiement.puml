@@ -1,0 +1,89 @@
+@startuml deploiement
+title Diagramme de Déploiement - Architecture Système de Monitoring
+
+' ======== DÉFINITION DES NŒUDS PHYSIQUES ========
+node "Navigateur Web (Client)" as ClientBrowser <<Device>> {
+    artifact "Application Frontend (Flutter mobile/web)" as Frontend
+}
+
+node "Serveur Web / Reverse Proxy" as WebServer <<Server>> {
+    artifact "Nginx " as Proxy
+}
+
+node "Serveur d'Application (Backend)" as AppServer <<Server>> {
+    artifact "API RESTful (Node.js / Express)" as BackendAPI
+    artifact "Service de Notifications" as NotifService
+    artifact "Service d'Authentification (JWT / OAuth2)" as AuthService
+    artifact "Moteur de Calcul des Scores" as ScoreEngine
+    artifact "Gestionnaire de Fichiers (Upload/Download)" as FileManager
+}
+
+node "Serveur Base de Données" as DBServer <<Server>> {
+    artifact "SGBD (stockage initial des fichiers)" as Database
+    database "Base de Données Principale" as MainDB
+    database "Base de Données d'Archivage" as ArchiveDB
+}
+
+node "Périphériques Mobiles" as MobileDevice <<Device>> {
+    artifact "Application Mobile (PWA / Native)" as MobileApp
+}
+
+node "Service d'Emails (Microsoft 365)" as ExternalEmail <<External>> {
+    artifact "Exchange Online / Outlook" as EmailGateway
+}
+
+node "Serveur SMS" as SmsServer <<External>> {
+    artifact "Passerelle SMS de l'entreprise" as SmsGateway
+}
+
+' ======== RELATIONS ET CONNEXIONS ========
+
+' 1. Client Web
+ClientBrowser --> WebServer : HTTPS (Port 443)
+WebServer --> AppServer : Reverse Proxy / Load Balancer (Port 8080)
+
+' 2. Application Mobile
+MobileDevice --> WebServer : HTTPS (API Calls)
+
+' 3. Backend vers Base de données
+AppServer --> DBServer : JDBC / ODBC (Port 5432/3306)
+Database --> MainDB : Lecture / Écriture
+Database --> ArchiveDB : Synchronisation périodique (Batch)
+
+' 4. Backend vers Stockage des fichiers
+AppServer --> DBServer : Enregistrement initial des fichiers (BLOB)
+FileManager --> MainDB : Upload / Download des fichiers
+
+' 5. Backend vers Services de notification
+AppServer --> ExternalEmail : Microsoft 365 / API
+AppServer --> SmsServer : SMS / API
+NotifService --> EmailGateway : Envoi des emails
+NotifService --> SmsGateway : Envoi des SMS
+
+' 6. Monitoring et Administration
+note right of AppServer
+  **Composants internes :**
+  - Contrôleur d'accès (RBAC)
+  - Gestionnaire d'audit (logs)
+  - Planificateur de tâches (cron jobs)
+  - Gestionnaire de paramètres système
+end note
+
+' 7. Sécurité
+note bottom of WebServer
+  **Sécurité :**
+  - SSL/TLS (Certificat)
+  - Firewall (WAF)
+  - Rate Limiting
+  - IP Whitelisting
+end note
+
+' 8. Haute disponibilité (optionnel)
+note top of DBServer
+  **Configuration :**
+  - Réplication Master-Slave
+  - Sauvegardes automatisées
+  - PITR (Point-In-Time Recovery)
+end note
+
+@enduml

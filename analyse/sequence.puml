@@ -1,0 +1,117 @@
+@startuml
+title Diagramme de Séquence - Évaluation et Approbation de la Résolution (Score < Seuil)
+
+actor "Évaluateur" as Evaluateur
+actor "Comité (Admin/Marketing/Direction)" as Comite
+participant "Système" as Systeme
+participant "Evaluation" as Eval
+participant "Note" as Note
+participant "Critere" as Critere
+participant "Resolution" as Resol
+participant "Avis" as Avis
+participant "Notification" as Notif
+
+== Authentification ==
+Evaluateur -> Systeme : sAuthentifier(email, password)
+activate Systeme
+Systeme -> Evaluateur : retourne UTILISATEUR (session)
+deactivate Systeme
+
+== Sélection et création de l'évaluation ==
+Evaluateur -> Systeme : choisirAgenceLocalisee(agence_id)
+activate Systeme
+Systeme -> Eval : créer(agence_id, date_debut)
+activate Eval
+Eval --> Systeme : evaluation_id
+deactivate Eval
+Systeme -> Critere : chargerItemsDepuisReferentielExcel()
+Critere --> Systeme : sections, items, localisations, score_max
+Systeme -> Evaluateur : afficher formulaire Excel d'évaluation
+deactivate Systeme
+
+== Saisie des notes (boucle sur les items du formulaire) ==
+loop Pour chaque item Excel
+    Evaluateur -> Systeme : saisirNote(evaluation_id, critere_id, etat, observation)
+    activate Systeme
+    Systeme -> Note : créer(evaluation_id, critere_id, etat, observation, saisie_par_id)
+    activate Note
+    Note --> Systeme : note_id
+    deactivate Note
+    Systeme -> Evaluateur : confirmation note enregistrée
+    deactivate Systeme
+end
+
+== Calcul du score ==
+Evaluateur -> Systeme : calculerScoreTotal(evaluation_id)
+activate Systeme
+Systeme -> Eval : calculerScoreTotal()
+activate Eval
+Eval -> Eval : score% = Σ((etat / score_max) × poids) / Σ(poids) × 100
+Eval --> Systeme : score_total
+deactivate Eval
+Systeme -> Eval : mettreÀJour(score_total, statut)
+deactivate Systeme
+
+== Vérification du seuil (alt) ==
+alt Score total >= 50% (Bonne agence)
+    Systeme -> Systeme : générerRapportConformité()
+    Systeme -> Eval : clôturer(statut = "CLOTUREE")
+    note right : Fin du flux positif (non représenté ici)
+else Score total < 50% (Mauvaise agence)
+    Systeme -> Eval : mettreÀJour(statut = "MAUVAISE_AGENCE")
+    
+    == Déclenchement automatique de la résolution ==
+    Systeme -> Resol : créer(evaluation_id, description, statut = "EN_ATTENTE")
+    activate Resol
+    Resol --> Systeme : resolution_id
+    deactivate Resol
+    
+    == Envoi des notifications au comité ==
+    Systeme -> Notif : envoyerAuxMembres(comite, sujet, message)
+    activate Notif
+    Notif -> Notif : créer notifications pour chaque membre
+    Notif --> Systeme : ok
+    deactivate Notif
+    
+    Systeme -> Evaluateur : "Résolution créée, comité notifié"
+    
+    == Consultation et avis du comité ==
+    Comite -> Systeme : sAuthentifier(email, password)
+    activate Systeme
+    Systeme -> Comite : session ouverte
+    deactivate Systeme
+    
+    Comite -> Systeme : consulterResolution(resolution_id)
+    activate Systeme
+    Systeme -> Resol : getDetails()
+    activate Resol
+    Resol --> Systeme : description, statut
+    deactivate Resol
+    Systeme -> Comite : afficher résolution
+    deactivate Systeme
+    
+    loop Pour chaque membre du comité
+        Comite -> Systeme : ajouterAvis(resolution_id, contenu, points_negatifs)
+        activate Systeme
+        Systeme -> Avis : créer(resolution_id, utilisateur_id, contenu, points_negatifs)
+        activate Avis
+        Avis --> Systeme : avis_id
+        deactivate Avis
+        Systeme -> Comite : confirmation avis enregistré
+        deactivate Systeme
+    end
+    
+    == Approbation finale de la résolution ==
+    Comite -> Systeme : approuverResolution(resolution_id)
+    activate Systeme
+    Systeme -> Resol : approuver()
+    activate Resol
+    Resol -> Resol : statut = "APPROUVEE"
+    Resol -> Resol : date_adoption = now()
+    Resol --> Systeme : ok
+    deactivate Resol
+    Systeme -> Comite : "Résolution approuvée, travaux planifiés"
+    deactivate Systeme
+end
+
+@enduml

@@ -1,0 +1,86 @@
+@startuml
+title Diagramme d'Activité - Processus complet de monitoring et correction
+
+|Évaluateur|
+start
+:S'authentifier;
+:Choisir une agence localisée;
+:Afficher le formulaire Excel "Formulaire_Monitoring Branch";
+:Saisir Etat (2=Bon, 1=Moyen, 0=Mauvais)
+et Observation pour chaque item;
+
+|Système|
+:Stocker les items par Section, Item et Localisation;
+:Calculer le score total
+(Σ (etat / score_max) × poids);
+:Vérifier le seuil (Paramètre Système);
+
+if (Score >= SEUIL ?) then (Oui - Bonne agence)
+  :Générer rapport de conformité;
+  :Clôturer évaluation (Statut = "CLOTUREE");
+  stop
+else (Non - Mauvaise agence)
+  :Changer statut = "MAUVAISE_AGENCE";
+  :Créer automatiquement la RESOLUTION (statut = "EN_ATTENTE");
+  :Envoyer notifications push/email aux membres du comité;
+  note right
+    Destinataires :
+    - Administrateurs
+    - Marketing
+    - Direction
+  end note
+
+  |Comité|
+  :Se connecter au système;
+  :Consulter le rapport d'évaluation;
+  repeat
+    :Donner un avis écrit (contenu, points négatifs);
+    :Délibérer entre membres;
+  repeat while (Tous les avis sont-ils déposés ?) is (Non)
+  -> Oui;
+  :Approuver la résolution (statut = "APPROUVEE");
+
+  |Système|
+  :Enregistrer la date d'adoption;
+  :Créer automatiquement les TRAVAUX (1..*) associés à la résolution;
+  :Désigner les agents responsables (Admin & Marketing);
+  :Notifier les agents concernés;
+
+  |Agents de suivi|
+  :Se connecter au système;
+  :Consulter la liste des travaux assignés;
+  
+  repeat (Boucle de suivi)
+    :Exécuter les tâches correctives;
+    :Ajouter des commentaires d'avancement;
+    :Joindre des preuves (photos, documents);
+    :Changer le statut du travail ("EN_COURS" -> "TERMINE");
+  repeat while (Tous les travaux sont-ils terminés ?) is (Non)
+  -> Oui;
+
+  |Chef d'agence / Comptable|
+  :Se connecter au système;
+  :Consulter les travaux terminés;
+  :Vérifier toutes les preuves jointes;
+  if (Conformité des preuves OK ?) then (Oui)
+    :Valider définitivement le travail;
+    :Ajouter une remarque finale;
+  else (Non)
+    :Refuser la validation;
+    :Demander des travaux complémentaires (retour aux Agents);
+    note right
+      Retour à la boucle de suivi
+    end note
+  endif
+
+  |Système|
+  :Changer statut de l'évaluation = "ARCHIVEE";
+  :Archiver toutes les données (Audit Trail);
+  :Clôturer définitivement le dossier;
+
+  |Évaluateur|
+  :Se déconnecter;
+  stop
+endif
+
+@enduml

@@ -1,0 +1,175 @@
+@startuml
+title Système de monitoring - Cas d'utilisation (multi-rôles & intérim)
+
+actor "Agent de Contrôle" as AC
+actor "Agent de Risque" as AR
+actor "Agent de Conformité" as AConf
+actor "Agent Marketing" as AM
+actor "Agent Administration" as AA
+actor "Agent Informatique" as AI
+actor "Membre Direction" as MD
+actor "Agent Audit" as AAud
+actor "Chef d'Agence" as CA
+actor "Comptable" as CPT
+actor "Visualiseur (Lecture seule)" as UV
+actor "Admin Système" as ASys
+actor "Système Automatique" as Sys
+
+rectangle "Frontière du système" {
+
+  usecase "S'authentifier" as U1
+  usecase "Consulter ses rôles actifs" as U2
+  usecase "Consulter l'historique de ses rôles" as U3
+
+  usecase "Réaliser l'évaluation" as U4
+  usecase "Saisir les scores" as U5
+  usecase "Modifier une note saisie" as U6
+
+  usecase "Calculer le score" as U7
+  usecase "Classer en bonne agence" as U8
+  usecase "Clôturer l'évaluation" as U9
+  usecase "Organiser le comité" as U10
+  usecase "Notifier les acteurs concernés" as U11
+
+  usecase "Prendre connaissance du rapport" as U12
+  usecase "Donner son avis" as U13
+  usecase "Approuver la résolution" as U14
+
+  usecase "Suivre les travaux correctifs" as U15
+  usecase "Joindre des preuves" as U16
+  usecase "Ajouter un commentaire" as U17
+  usecase "Confirmer la fin des travaux" as U18
+
+  usecase "Consulter les classements" as U19
+  usecase "Consulter les évaluations" as U20
+  usecase "Consulter les logs d'audit" as U21
+
+  usecase "Gérer les utilisateurs" as U22
+  usecase "Attribuer un rôle temporaire" as U23
+  usecase "Révoquer un rôle" as U24
+  usecase "Configurer le système" as U25
+  usecase "Consulter les historiques" as U26
+}
+
+AC --> U1
+AR --> U1
+AConf --> U1
+AM --> U1
+AA --> U1
+AI --> U1
+MD --> U1
+AAud --> U1
+CA --> U1
+CPT --> U1
+UV --> U1
+ASys --> U1
+
+AC --> U2
+AR --> U2
+AConf --> U2
+AM --> U2
+AA --> U2
+AI --> U2
+MD --> U2
+AAud --> U2
+CA --> U2
+CPT --> U2
+ASys --> U2
+
+AC --> U4
+AR --> U4
+AConf --> U4
+AM --> U4
+AA --> U4
+AI --> U4
+MD --> U4
+AAud --> U4
+CA --> U4
+CPT --> U4
+
+Sys --> U7
+Sys --> U8
+Sys --> U9
+Sys --> U10
+Sys --> U11
+
+AM --> U12
+AA --> U12
+MD --> U12
+
+AM --> U13
+AA --> U13
+MD --> U13
+
+AM --> U14
+AA --> U14
+MD --> U14
+
+AM --> U15
+AA --> U15
+
+AM --> U16
+AA --> U16
+
+AM --> U17
+AA --> U17
+
+CA --> U18
+CPT --> U18
+
+UV --> U19
+UV --> U20
+
+AI --> U21
+AAud --> U21
+ASys --> U21
+
+ASys --> U22
+ASys --> U23
+ASys --> U24
+ASys --> U25
+ASys --> U26
+
+U4 .> U1 : <<include>>
+U5 .> U1 : <<include>>
+U13 .> U1 : <<include>>
+U14 .> U1 : <<include>>
+U15 .> U1 : <<include>>
+U18 .> U1 : <<include>>
+
+U4 .> U5 : <<include>>
+U5 .> U7 : <<include>>
+
+U7 .> U8 : <<extend>>
+U7 .> U10 : <<extend>>
+
+U8 .> U9 : <<include>>
+
+U10 .> U11 : <<include>>
+U10 .> U12 : <<include>>
+U12 .> U13 : <<include>>
+U13 .> U14 : <<include>>
+
+U14 .> U15 : <<include>>
+U15 .> U16 : <<include>>
+U15 .> U17 : <<include>>
+U15 .> U18 : <<include>>
+
+U23 .> U24 : <<extend>>
+U22 .> U23 : <<include>>
+
+U3 .> U1 : <<include>>
+
+AC --> U3
+AR --> U3
+AConf --> U3
+AM --> U3
+AA --> U3
+AI --> U3
+MD --> U3
+AAud --> U3
+CA --> U3
+CPT --> U3
+ASys --> U3
+
+@enduml

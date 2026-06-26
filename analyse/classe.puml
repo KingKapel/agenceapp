@@ -1,0 +1,241 @@
+@startuml
+!theme plain
+title Diagramme de Classes Complet (avec Méthodes) - Monitoring des agences
+
+class UTILISATEUR {
+    - utilisateur_id : int
+    - nom : string
+    - postnom : string
+    - prenom : string
+    - contact : string
+    - email : string
+    - password_hash : string
+    - role : RoleEnum
+    - created_at : datetime
+    - updated_at : datetime
+    + sAuthentifier(email, password) : UTILISATEUR
+    + getRolesActifs() : List<ROLE>
+    + hasPermission(ressource, action) : boolean
+    + recevoirNotification(sujet, message) : void
+    + consulterEvaluations() : List<EVALUATION>
+}
+
+class ROLE {
+    - role_id : int
+    - nom : string
+    - description : string
+    + getPermissions() : List<PERMISSION>
+    + addPermission(permission) : void
+}
+
+class ATTRIBUTION_ROLE {
+    - attribution_role_id : int
+    - date_debut : datetime
+    - date_fin : datetime
+    - est_actif : boolean
+    - motif : string
+    + estActif() : boolean
+}
+
+
+
+class PERMISSION {
+    - permission_id : int
+    - nom : string
+    - ressource : string
+    - action : string
+}
+
+class AGENCE {
+    - agence_id : int
+    - nom : string
+    - code : string
+    - adresse : string
+    - telephone : string
+    - province : string
+    - ville : string
+    - commune : string
+    - quartier : string
+    - latitude : decimal
+    - longitude : decimal
+    - created_at : datetime
+    + getEvaluations() : List<EVALUATION>
+    + getDerniereEvaluation() : EVALUATION
+    + getPhotos() : List<PHOTOS_AGENCE>
+    + getLocalisationComplete() : string
+}
+
+class EVALUATION {
+    - evaluation_id : int
+    - date_debut : datetime
+    - date_fin : datetime
+    - score_total : decimal
+    - statut : StatutEvalEnum
+    - created_at : datetime
+    + calculerScoreTotal() : decimal
+    + verifierSeuil(seuil) : boolean
+    + declencherResolution() : RESOLUTION
+    + genererRapport() : File
+    + archiver() : void
+    + getNotes() : List<NOTE>
+    + getResolution() : RESOLUTION
+    + getNotifications() : List<NOTIFICATION>
+}
+
+class CRITERE {
+    - critere_id : int
+    - section : string
+    - libelle : string
+    - localisation : string
+    - score_max : decimal
+    - poids_max : decimal
+    - ordre : int
+    - created_at : datetime
+    + getNotes() : List<NOTE>
+}
+
+class NOTE {
+    - note_id : int
+    - valeur : decimal  ' 2=Bon, 1=Moyen, 0=Mauvais
+    - commentaire : text  ' Observation du formulaire Excel
+    - date_saisie : datetime
+    + saisirNote(evaluateur, valeur, commentaire) : void
+    + modifierNote(valeur, commentaire) : void
+    + getCritere() : CRITERE
+}
+
+class RESOLUTION {
+    - resolution_id : int
+    - description : text
+    - date_adoption : datetime
+    - statut : StatutResEnum
+    - created_at : datetime
+    + approuver() : void
+    + ajouterAvis(utilisateur, contenu, pointsNegatifs) : void
+    + planifierTravaux() : List<TRAVAIL>
+    + getAvis() : List<AVIS>
+    + getTravaux() : List<TRAVAIL>
+}
+
+class AVIS {
+    - avis_id : int
+    - contenu : text
+    - points_negatifs : text
+    - date_avis : datetime
+    + getAuteur() : UTILISATEUR
+}
+
+class TRAVAIL {
+    - travail_id : int
+    - description : text
+    - date_debut : datetime
+    - date_echeance : datetime
+    - statut : StatutTravailEnum
+    - created_at : datetime
+    + demarrer() : void
+    + executerTravail() : void
+    + ajouterPreuve(chemin, type, description) : void
+    + estTermine() : boolean
+    + validerPar(chefAgence, remarque) : void
+    + getPreuves() : List<PREUVE>
+    + getValidation() : VALIDATION
+    + getResponsable() : UTILISATEUR
+}
+
+class PREUVE {
+    - preuve_id : int
+    - chemin_fichier : string
+    - type_fichier : string
+    - description : text
+    - date_upload : datetime
+    + uploaderFichier() : void
+}
+
+class VALIDATION {
+    - validation_id : int
+    - remarque_finale : text
+    - date_validation : datetime
+    + valider() : void
+    + refuser(motif) : void
+    + getValideur() : UTILISATEUR
+}
+
+class NOTIFICATION {
+    - notification_id : int
+    - sujet : string
+    - message : text
+    - date_envoi : datetime
+    - est_lue : boolean
+    + envoyer() : void
+    + marquerCommeLue() : void
+}
+
+class AUDIT_LOG {
+    - audit_log_id : int
+    - date_action : datetime
+    - action : string
+    - details : text
+    - adresse_ip : string
+    + journaliser(utilisateur, action, details, ip) : void
+}
+
+class PARAMETRE_SYSTEME {
+    - parametre_sys_id : int
+    - cle : string
+    - valeur : string
+    - description : text
+    - updated_at : datetime
+    + getValeur(cle) : string
+    + mettreAJour(cle, valeur) : void
+    + getSeuilEchec() : decimal  // Retourne 50% par défaut
+}
+
+class PHOTOS_AGENCE {
+    - photos_agence_id : int
+    - nom_fichier : string
+    - poids_fichier : string
+    - type_mime : string
+    - description : text
+    - image : string
+    - date_upload : datetime
+}
+
+class PHOTOS_UTILISATEUR {
+    - photos_utilisateur_id : int
+    - nom_fichier : string
+    - poids_fichier : string
+    - type_mime : string
+    - description : text
+    - image : string
+    - date_upload : datetime
+}
+
+' ========== RELATIONS AVEC CARDINALITÉS ==========
+UTILISATEUR "1" --> "0..*" PHOTOS_UTILISATEUR : contient
+UTILISATEUR "1" --> "0..*" NOTE : saisie par
+UTILISATEUR "1" --> "0..*" AVIS : donne
+UTILISATEUR "1" --> "0..*" TRAVAIL : responsable de
+UTILISATEUR "1" --> "0..*" VALIDATION : effectue
+UTILISATEUR "1" --> "0..*" NOTIFICATION : reçoit
+UTILISATEUR "1" --> "0..*" AUDIT_LOG : génère
+
+ROLE "1" --> "0..*" PERMISSION : contient
+ROLE "1" --> "0..*" ATTRIBUTION_ROLE : assigné à
+UTILISATEUR "1" --> "0..*" ATTRIBUTION_ROLE : possède
+
+AGENCE "1" --> "0..*" EVALUATION : subit
+AGENCE "1" --> "0..*" PHOTOS_AGENCE : contient
+
+EVALUATION "1" --> "1..*" NOTE : contient
+CRITERE "1" --> "0..*" NOTE : utilisé dans
+
+EVALUATION "1" --> "0..1" RESOLUTION : déclenche
+RESOLUTION "1" --> "0..*" AVIS : reçoit
+RESOLUTION "1" --> "1..*" TRAVAIL : planifie
+
+TRAVAIL "1" --> "0..*" PREUVE : contient
+TRAVAIL "1" --> "0..1" VALIDATION : validé par
+
+EVALUATION "1" --> "0..*" NOTIFICATION : génère
+
+@enduml

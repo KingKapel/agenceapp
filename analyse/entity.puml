@@ -1,0 +1,241 @@
+@startuml
+!theme plain
+title Diagramme Entité-Association - Monitoring des agences
+
+' ==================== ENTITÉS ====================
+
+entity UTILISATEUR {
+    * utilisateur_id : int <<PK>>
+    --
+    nom : string
+    postnom : string
+    prenom : string
+    contact : string
+    email : string
+    password_hash : string
+    role : enum  'RoleEnum (dupliqué avec la table ROLE)
+    created_at : datetime
+    updated_at : datetime
+}
+
+entity ROLE {
+    * role_id : int <<PK>>
+    --
+    nom : string
+    description : string
+}
+
+entity ATTRIBUTION_ROLE {
+    * attribution_role_id : int <<PK>>
+    --
+    date_debut : datetime
+    date_fin : datetime
+    est_actif : boolean
+    motif : string
+    * utilisateur_id : int <<FK>>
+    * role_id : int <<FK>>
+}
+
+entity PERMISSION {
+    * permission_id : int <<PK>>
+    --
+    nom : string
+    ressource : string
+    action : string
+    * role_id : int <<FK>>  ' Relation directe avec ROLE
+}
+
+entity AGENCE {
+    * agence_id : int <<PK>>
+    --
+    nom : string
+    code : string
+    adresse : string
+    telephone : string
+    province : string
+    ville : string
+    commune : string
+    quartier : string
+    latitude : decimal
+    longitude : decimal
+    created_at : datetime
+}
+
+entity PHOTOS_AGENCE {
+    * photos_agence_id : int <<PK>>
+    --
+    nom_fichier : string
+    poids_fichier : string
+    type_mime : string
+    description : text
+    image : string
+    date_upload : datetime
+    * agence_id : int <<FK>>
+}
+
+entity PHOTOS_UTILISATEUR {
+    * photos_utilisateur_id : int <<PK>>
+    --
+    nom_fichier : string
+    poids_fichier : string
+    type_mime : string
+    description : text
+    image : string
+    date_upload : datetime
+    * utilisateur_id : int <<FK>>
+}
+
+entity EVALUATION {
+    * evaluation_id : int <<PK>>
+    --
+    date_debut : datetime
+    date_fin : datetime
+    score_total : decimal
+    statut : enum
+    created_at : datetime
+    * agence_id : int <<FK>>
+}
+
+entity CRITERE {
+    * critere_id : int <<PK>>
+    --
+    section : string
+    libelle : string
+    localisation : string
+    score_max : decimal
+    poids_max : decimal
+    ordre : int
+    created_at : datetime
+}
+
+entity NOTE {
+    * note_id : int <<PK>>
+    --
+    valeur : decimal  ' 2=Bon, 1=Moyen, 0=Mauvais
+    commentaire : text  ' Observation du formulaire Excel
+    date_saisie : datetime
+    * evaluation_id : int <<FK>>
+    saisie_par_id : int <<FK>>  ' Référence UTILISATEUR (optionnel, cf. 0..*)
+    critere_id : int <<FK>>    ' Référence CRITERE (optionnel, cf. 0..*)
+}
+
+entity RESOLUTION {
+    * resolution_id : int <<PK>>
+    --
+    description : text
+    date_adoption : datetime
+    statut : enum
+    created_at : datetime
+    * evaluation_id : int <<FK>>  ' Relation 1 vers 0..1 → unique
+}
+
+entity AVIS {
+    * avis_id : int <<PK>>
+    --
+    contenu : text
+    points_negatifs : text
+    date_avis : datetime
+    * resolution_id : int <<FK>>
+    * utilisateur_id : int <<FK>>
+}
+
+entity TRAVAIL {
+    * travail_id : int <<PK>>
+    --
+    description : text
+    date_debut : datetime
+    date_echeance : datetime
+    statut : enum
+    created_at : datetime
+    * resolution_id : int <<FK>>
+    * responsable_id : int <<FK>>  ' Référence UTILISATEUR
+}
+
+entity PREUVE {
+    * preuve_id : int <<PK>>
+    --
+    chemin_fichier : string
+    type_fichier : string
+    description : text
+    date_upload : datetime
+    * travail_id : int <<FK>>
+}
+
+entity VALIDATION {
+    * validation_id : int <<PK>>
+    --
+    remarque_finale : text
+    date_validation : datetime
+    * travail_id : int <<FK>>  ' Relation 1 vers 0..1 → unique
+    * valideur_id : int <<FK>>  ' Référence UTILISATEUR
+}
+
+entity NOTIFICATION {
+    * notification_id : int <<PK>>
+    --
+    sujet : string
+    message : text
+    date_envoi : datetime
+    est_lue : boolean
+    * utilisateur_id : int <<FK>>
+    * evaluation_id : int <<FK>>
+}
+
+entity AUDIT_LOG {
+    * audit_log_id : int <<PK>>
+    --
+    date_action : datetime
+    action : string
+    details : text
+    adresse_ip : string
+    * utilisateur_id : int <<FK>>
+}
+
+entity PARAMETRE_SYSTEME {
+    * parametre_sys_id : int <<PK>>
+    --
+    cle : string
+    valeur : string
+    description : text
+    updated_at : datetime
+}
+
+' ==================== RELATIONS (CARDINALITÉS) ====================
+
+' UTILISATEUR
+UTILISATEUR ||--o{ PHOTOS_UTILISATEUR : "contient"
+UTILISATEUR ||--o{ NOTE : "saisie par"
+UTILISATEUR ||--o{ AVIS : "donne"
+UTILISATEUR ||--o{ TRAVAIL : "responsable de"
+UTILISATEUR ||--o{ VALIDATION : "effectue"
+UTILISATEUR ||--o{ NOTIFICATION : "reçoit"
+UTILISATEUR ||--o{ AUDIT_LOG : "génère"
+
+' ROLE et PERMISSION
+ROLE ||--o{ PERMISSION : "contient"
+ROLE ||--o{ ATTRIBUTION_ROLE : "assigné à"
+UTILISATEUR ||--o{ ATTRIBUTION_ROLE : "possède"
+
+' AGENCE
+AGENCE ||--o{ EVALUATION : "subit"
+AGENCE ||--o{ PHOTOS_AGENCE : "contient"
+
+' EVALUATION, NOTE, CRITERE
+EVALUATION ||--|{ NOTE : "contient"
+CRITERE ||--o{ NOTE : "utilisé dans"
+
+' RESOLUTION et AVIS
+EVALUATION ||--o| RESOLUTION : "déclenche (si <50%)"
+RESOLUTION ||--o{ AVIS : "reçoit"
+
+' RESOLUTION et TRAVAIL
+RESOLUTION ||--|{ TRAVAIL : "planifie"
+
+' TRAVAIL, PREUVE et VALIDATION
+TRAVAIL ||--o{ PREUVE : "contient"
+TRAVAIL ||--o| VALIDATION : "validé par"
+
+' EVALUATION et NOTIFICATION
+EVALUATION ||--o{ NOTIFICATION : "génère"
+
+@enduml
