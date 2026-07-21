@@ -8,36 +8,28 @@ router.get('/', asyncHandler(async (req, res) => {
   const pool = await getPool();
   const [counts, evaluations, rankings, works] = await Promise.all([
     pool.request().query(`
-      SELECT
-        (SELECT COUNT(*) FROM [AGENCE] WHERE est_actif = 1) AS agences,
-        (SELECT COUNT(*) FROM [EVALUATION]) AS evaluations,
-        (SELECT COUNT(*) FROM [RESOLUTION] WHERE statut IN ('EN_ATTENTE', 'APPROUVEE', 'EXECUTEE')) AS resolutionsOuvertes,
-        (SELECT COUNT(*) FROM [TRAVAIL] WHERE statut IN ('EN_ATTENTE', 'EN_COURS', 'TERMINE')) AS travauxOuverts
+      SELECT agences, evaluations, resolutionsOuvertes, travauxOuverts
+      FROM dbo.vw_DashboardStats
     `),
     pool.request().query(`
-      SELECT TOP 8 e.evaluation_id AS id, e.score_total AS score, e.statut, e.created_at,
-             a.nom AS agence, a.code AS codeAgence
-      FROM [EVALUATION] e
-      INNER JOIN [AGENCE] a ON a.agence_id = e.agence_id
-      ORDER BY e.created_at DESC
+      SELECT TOP 8 id, scoreTotal AS score, statut, createdAt, agence, codeAgence
+      FROM dbo.vw_EvaluationSummary
+      ORDER BY createdAt DESC
     `),
     pool.request().query(`
-      SELECT TOP 10 a.agence_id AS id, a.nom, a.code,
-              a.province, a.ville, a.commune,
-             MAX(e.score_total) AS meilleurScore,
-             MAX(e.created_at) AS derniereEvaluation
-      FROM [AGENCE] a
-      LEFT JOIN [EVALUATION] e ON e.agence_id = a.agence_id
-      WHERE a.est_actif = 1
-      GROUP BY a.agence_id, a.nom, a.code, a.province, a.ville, a.commune
-      ORDER BY meilleurScore DESC, a.nom ASC
+      SELECT TOP 10 id, nom, code, province, ville, commune,
+             dernierScore, dernierStatut, derniereEvaluation
+      FROM dbo.vw_AgenceSummary
+      ORDER BY
+        CASE WHEN dernierScore IS NULL THEN 1 ELSE 0 END,
+        dernierScore DESC,
+        derniereEvaluation DESC,
+        nom ASC
     `),
     pool.request().query(`
-      SELECT TOP 8 t.travail_id AS id, t.description, t.statut, t.date_echeance AS dateEcheance,
-             u.nom + ' ' + u.prenom AS responsable
-      FROM [TRAVAIL] t
-      INNER JOIN [UTILISATEUR] u ON u.utilisateur_id = t.responsable_id
-      ORDER BY COALESCE(t.date_echeance, t.created_at) ASC
+      SELECT TOP 8 id, description, statut, dateEcheance, responsable
+      FROM dbo.vw_WorkSummary
+      ORDER BY COALESCE(dateEcheance, createdAt) ASC
     `)
   ]);
 

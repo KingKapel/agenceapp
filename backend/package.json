@@ -24,6 +24,7 @@
     "msnodesqlv8": "^5.2.0",
     "mssql": "^12.6.0",
     "multer": "^2.2.0",
+    "pdfkit": "^0.19.1",
     "zod": "^4.4.3"
   },
   "devDependencies": {

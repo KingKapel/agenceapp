@@ -1,0 +1,9 @@
+{
+	"InstallScripts" : 
+	[
+		"C:/iaproject/resolva/build/cmake_install.cmake",
+		"C:/iaproject/resolva/build/flutter/cmake_install.cmake",
+		"C:/iaproject/resolva/build/runner/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

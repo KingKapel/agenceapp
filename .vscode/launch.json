@@ -1,0 +1,16 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Resolva Web - Chrome 3000",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "frontend",
+      "deviceId": "chrome",
+      "toolArgs": [
+        "--web-port=3000",
+        "--dart-define=API_BASE_URL=http://localhost:4000/api"
+      ]
+    }
+  ]
+}

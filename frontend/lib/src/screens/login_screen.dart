@@ -1,13 +1,19 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api_client.dart';
 import '../session.dart';
 import '../ui.dart';
 
-const _defaultApiBaseUrl = String.fromEnvironment(
-  'API_BASE_URL',
-  defaultValue: 'http://localhost:4000/api',
-);
+const _configuredApiBaseUrl = String.fromEnvironment('API_BASE_URL');
+
+String get _defaultApiBaseUrl {
+  if (_configuredApiBaseUrl.isNotEmpty) return _configuredApiBaseUrl;
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    return 'http://10.0.2.2:4000/api';
+  }
+  return 'http://localhost:4000/api';
+}
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.onAuthenticated});
@@ -21,7 +27,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController(
-    text: 'admin@qualiteagence.com',
+    text: 'admin@Resolva.com',
   );
   final _passwordController = TextEditingController(text: 'admin123');
   bool _loading = false;
@@ -124,14 +130,6 @@ class _LoginIntro extends StatelessWidget {
         const FincaLogo(showProductName: false),
         const SizedBox(height: 22),
         Text(
-          context.l10n.t('Qualite Agence'),
-          style: Theme.of(context).textTheme.displaySmall?.copyWith(
-            fontWeight: FontWeight.w900,
-            color: AppPalette.ink,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
           context.l10n.t(
             'Monitoring, evaluation ponderee, comite de resolution et suivi des travaux correctifs.',
           ),
@@ -190,7 +188,7 @@ class _FeaturePill extends StatelessWidget {
   }
 }
 
-class _LoginForm extends StatelessWidget {
+class _LoginForm extends StatefulWidget {
   const _LoginForm({
     required this.formKey,
     required this.emailController,
@@ -208,11 +206,18 @@ class _LoginForm extends StatelessWidget {
   final VoidCallback onSubmit;
 
   @override
+  State<_LoginForm> createState() => _LoginFormState();
+}
+
+class _LoginFormState extends State<_LoginForm> {
+  bool _passwordVisible = false;
+
+  @override
   Widget build(BuildContext context) {
     return AppCard(
       padding: const EdgeInsets.all(24),
       child: Form(
-        key: formKey,
+        key: widget.formKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -232,7 +237,7 @@ class _LoginForm extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             TextFormField(
-              controller: emailController,
+              controller: widget.emailController,
               keyboardType: TextInputType.emailAddress,
               decoration: InputDecoration(
                 labelText: context.l10n.t('Email'),
@@ -244,21 +249,29 @@ class _LoginForm extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             TextFormField(
-              controller: passwordController,
-              obscureText: true,
+              controller: widget.passwordController,
+              obscureText: !_passwordVisible,
               decoration: InputDecoration(
                 labelText: context.l10n.t('Mot de passe'),
                 prefixIcon: const Icon(Icons.lock_outline),
+                suffixIcon: IconButton(
+                  onPressed: () =>
+                      setState(() => _passwordVisible = !_passwordVisible),
+                  icon: Icon(
+                    _passwordVisible ? Icons.visibility_off : Icons.visibility,
+                  ),
+                ),
               ),
               validator: (value) => (value == null || value.isEmpty)
                   ? context.l10n.t('Mot de passe requis')
                   : null,
-              onFieldSubmitted: (_) => loading ? null : onSubmit(),
+              onFieldSubmitted: (_) =>
+                  widget.loading ? null : widget.onSubmit(),
             ),
-            if (error != null) ...[
+            if (widget.error != null) ...[
               const SizedBox(height: 12),
               Text(
-                error!,
+                widget.error!,
                 style: const TextStyle(
                   color: AppPalette.coral,
                   fontWeight: FontWeight.w700,
@@ -267,8 +280,8 @@ class _LoginForm extends StatelessWidget {
             ],
             const SizedBox(height: 20),
             FilledButton.icon(
-              onPressed: loading ? null : onSubmit,
-              icon: loading
+              onPressed: widget.loading ? null : widget.onSubmit,
+              icon: widget.loading
                   ? const SizedBox.square(
                       dimension: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),

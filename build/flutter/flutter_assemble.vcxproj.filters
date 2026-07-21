@@ -1,0 +1,20 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="18.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <CustomBuild Include="C:\iaproject\resolva\build\CMakeFiles\ce3a485631f1830f998e6ec263a17ce3\flutter_windows.dll.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\iaproject\resolva\build\CMakeFiles\28497c9c4d48dcffd3b59832449d0f80\flutter_assemble.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\iaproject\resolva\frontend\windows\flutter\CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="C:\iaproject\resolva\build\flutter\CMakeFiles\flutter_assemble" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="CMake Rules">
+      <UniqueIdentifier>{A4D47349-AA15-3E4B-81AD-0CF0111C78A7}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

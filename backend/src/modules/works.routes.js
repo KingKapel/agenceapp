@@ -46,17 +46,11 @@ router.get('/', requirePermission('Travail', 'read'), asyncHandler(async (req, r
 
   const request = pool.request().input('userId', sql.Int, req.user.id);
   const result = await request.query(`
-    SELECT t.travail_id AS id, t.description, t.commentaire_avancement AS commentaireAvancement,
-           t.date_debut AS dateDebut, t.date_echeance AS dateEcheance, t.statut, t.created_at AS createdAt,
-           t.responsable_id AS responsableId, u.nom + ' ' + u.prenom AS responsable,
-           r.resolution_id AS resolutionId, a.nom AS agence, a.code AS codeAgence
-    FROM [TRAVAIL] t
-    INNER JOIN [UTILISATEUR] u ON u.utilisateur_id = t.responsable_id
-    INNER JOIN [RESOLUTION] r ON r.resolution_id = t.resolution_id
-    INNER JOIN [EVALUATION] e ON e.evaluation_id = r.evaluation_id
-    INNER JOIN [AGENCE] a ON a.agence_id = e.agence_id
-    WHERE ${readAll ? '1 = 1' : 't.responsable_id = @userId'}
-    ORDER BY COALESCE(t.date_echeance, t.created_at) ASC
+      SELECT id, description, commentaireAvancement, dateDebut, dateEcheance,
+        statut, createdAt, responsableId, responsable, resolutionId, agence, codeAgence
+      FROM dbo.vw_WorkSummary
+      WHERE ${readAll ? '1 = 1' : 'responsableId = @userId'}
+      ORDER BY COALESCE(dateEcheance, createdAt) ASC
   `);
   res.json({ data: result.recordset });
 }));
@@ -65,27 +59,21 @@ router.get('/:id', requirePermission('Travail', 'read'), validate(idParams, 'par
   const pool = await getPool();
   const [work, proofs, validation] = await Promise.all([
     pool.request().input('id', sql.Int, req.params.id).query(`
-      SELECT t.travail_id AS id, t.description, t.commentaire_avancement AS commentaireAvancement,
-             t.date_debut AS dateDebut, t.date_echeance AS dateEcheance, t.statut,
-             t.responsable_id AS responsableId, u.nom + ' ' + u.prenom AS responsable,
-             t.resolution_id AS resolutionId
-      FROM [TRAVAIL] t
-      INNER JOIN [UTILISATEUR] u ON u.utilisateur_id = t.responsable_id
-      WHERE t.travail_id = @id
+          SELECT id, description, commentaireAvancement, dateDebut, dateEcheance,
+            statut, responsableId, responsable, resolutionId
+          FROM dbo.vw_WorkSummary
+          WHERE id = @id
     `),
     pool.request().input('id', sql.Int, req.params.id).query(`
-      SELECT preuve_id AS id, chemin_fichier AS cheminFichier, type_fichier AS typeFichier,
-             description, date_upload AS dateUpload
-      FROM [PREUVE]
-      WHERE travail_id = @id
-      ORDER BY date_upload DESC
+      SELECT id, cheminFichier, typeFichier, description, dateUpload
+      FROM dbo.vw_WorkProof
+      WHERE travailId = @id
+      ORDER BY dateUpload DESC
     `),
     pool.request().input('id', sql.Int, req.params.id).query(`
-      SELECT v.validation_id AS id, v.remarque_finale AS remarqueFinale,
-             v.date_validation AS dateValidation, u.nom + ' ' + u.prenom AS valideur
-      FROM [VALIDATION] v
-      INNER JOIN [UTILISATEUR] u ON u.utilisateur_id = v.valideur_id
-      WHERE v.travail_id = @id
+      SELECT id, remarqueFinale, dateValidation, valideur
+      FROM dbo.vw_WorkValidation
+      WHERE travailId = @id
     `)
   ]);
 
@@ -100,23 +88,16 @@ router.patch('/:id', requirePermission('Travail', 'update'), validate(idParams, 
   const pool = await getPool();
   const current = await pool.request()
     .input('id', sql.Int, req.params.id)
-    .query('SELECT travail_id AS id, responsable_id AS responsableId FROM [TRAVAIL] WHERE travail_id = @id');
+    .query('SELECT id, responsableId FROM dbo.vw_WorkSummary WHERE id = @id');
   const work = current.recordset[0];
   if (!work) throw new HttpError(404, 'Travail introuvable');
   if (!canManageWork(req, work)) throw new HttpError(403, 'Vous devez etre le responsable designe');
 
   const result = await pool.request()
-    .input('id', sql.Int, req.params.id)
+    .input('travail_id', sql.Int, req.params.id)
     .input('statut', sql.VarChar(20), req.body.statut || null)
-    .input('commentaire', sql.NVarChar(sql.MAX), req.body.commentaireAvancement || null)
-    .query(`
-      UPDATE [TRAVAIL]
-      SET statut = COALESCE(@statut, statut),
-          commentaire_avancement = COALESCE(@commentaire, commentaire_avancement),
-          date_debut = CASE WHEN @statut = 'EN_COURS' AND date_debut IS NULL THEN SYSUTCDATETIME() ELSE date_debut END
-      OUTPUT inserted.travail_id AS id, inserted.statut, inserted.commentaire_avancement AS commentaireAvancement
-      WHERE travail_id = @id
-    `);
+    .input('commentaire_avancement', sql.NVarChar(sql.MAX), req.body.commentaireAvancement || null)
+    .execute('dbo.usp_WorkUpdate');
 
   await auditFromRequest(req, 'TRAVAIL_UPDATE', { travailId: req.params.id });
   res.json({ data: result.recordset[0] });
@@ -129,7 +110,7 @@ router.post('/:id/preuves', requirePermission('Preuve', 'create'), validate(idPa
   const pool = await getPool();
   const current = await pool.request()
     .input('id', sql.Int, req.params.id)
-    .query('SELECT travail_id AS id, responsable_id AS responsableId FROM [TRAVAIL] WHERE travail_id = @id');
+    .query('SELECT id, responsableId FROM dbo.vw_WorkSummary WHERE id = @id');
   const work = current.recordset[0];
   if (!work) throw new HttpError(404, 'Travail introuvable');
   if (!canManageWork(req, work)) throw new HttpError(403, 'Vous devez etre le responsable designe');
@@ -138,15 +119,11 @@ router.post('/:id/preuves', requirePermission('Preuve', 'create'), validate(idPa
   if (!chemin) throw new HttpError(422, 'Un fichier ou un cheminFichier est requis');
 
   const result = await pool.request()
-    .input('travailId', sql.Int, req.params.id)
+    .input('travail_id', sql.Int, req.params.id)
     .input('chemin', sql.NVarChar(255), chemin)
-    .input('type', sql.VarChar(50), parsed.data.typeFichier || req.file?.mimetype || 'document')
+    .input('type_fichier', sql.VarChar(50), parsed.data.typeFichier || req.file?.mimetype || 'document')
     .input('description', sql.NVarChar(sql.MAX), parsed.data.description || null)
-    .query(`
-      INSERT INTO [PREUVE] (travail_id, chemin_fichier, type_fichier, description)
-      OUTPUT inserted.preuve_id AS id, inserted.chemin_fichier AS cheminFichier, inserted.type_fichier AS typeFichier, inserted.description
-      VALUES (@travailId, @chemin, @type, @description)
-    `);
+    .execute('dbo.usp_ProofCreate');
 
   await auditFromRequest(req, 'PREUVE_CREATE', { travailId: req.params.id });
   res.status(201).json({ data: result.recordset[0] });
@@ -156,7 +133,7 @@ router.post('/:id/validation', requireAnyRole('chef_agence', 'comptable'), valid
   const pool = await getPool();
   const workResult = await pool.request()
     .input('id', sql.Int, req.params.id)
-    .query('SELECT travail_id AS id, resolution_id AS resolutionId, statut FROM [TRAVAIL] WHERE travail_id = @id');
+    .query('SELECT id, resolutionId, statut FROM dbo.vw_WorkSummary WHERE id = @id');
   const work = workResult.recordset[0];
   if (!work) throw new HttpError(404, 'Travail introuvable');
   if (work.statut !== 'TERMINE' && work.statut !== 'VALIDE') {
@@ -164,51 +141,10 @@ router.post('/:id/validation', requireAnyRole('chef_agence', 'comptable'), valid
   }
 
   const result = await pool.request()
-    .input('travailId', sql.Int, req.params.id)
-    .input('valideurId', sql.Int, req.user.id)
-    .input('remarque', sql.NVarChar(sql.MAX), req.body.remarqueFinale || null)
-    .query(`
-      IF EXISTS (SELECT 1 FROM [VALIDATION] WHERE travail_id = @travailId)
-      BEGIN
-        UPDATE [VALIDATION]
-        SET remarque_finale = @remarque, valideur_id = @valideurId, date_validation = SYSUTCDATETIME()
-        WHERE travail_id = @travailId;
-      END
-      ELSE
-      BEGIN
-        INSERT INTO [VALIDATION] (travail_id, valideur_id, remarque_finale)
-        VALUES (@travailId, @valideurId, @remarque);
-      END;
-
-      UPDATE [TRAVAIL]
-      SET statut = 'VALIDE'
-      WHERE travail_id = @travailId;
-
-      SELECT validation_id AS id, remarque_finale AS remarqueFinale, date_validation AS dateValidation
-      FROM [VALIDATION]
-      WHERE travail_id = @travailId;
-    `);
-
-  await pool.request()
-    .input('resolutionId', sql.Int, work.resolutionId)
-    .query(`
-      IF NOT EXISTS (
-        SELECT 1 FROM [TRAVAIL]
-        WHERE resolution_id = @resolutionId AND statut <> 'VALIDE'
-      )
-      BEGIN
-        UPDATE r
-        SET statut = 'CLOTUREE'
-        FROM [RESOLUTION] r
-        WHERE r.resolution_id = @resolutionId;
-
-        UPDATE e
-        SET statut = 'TERMINEE', date_fin = COALESCE(e.date_fin, SYSUTCDATETIME())
-        FROM [EVALUATION] e
-        INNER JOIN [RESOLUTION] r ON r.evaluation_id = e.evaluation_id
-        WHERE r.resolution_id = @resolutionId;
-      END
-    `);
+    .input('travail_id', sql.Int, req.params.id)
+    .input('valideur_id', sql.Int, req.user.id)
+    .input('remarque_finale', sql.NVarChar(sql.MAX), req.body.remarqueFinale || null)
+    .execute('dbo.usp_WorkValidate');
 
   await auditFromRequest(req, 'TRAVAIL_VALIDATE', { travailId: req.params.id });
   res.json({ data: result.recordset[0] });

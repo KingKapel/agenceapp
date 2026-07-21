@@ -21,11 +21,9 @@ const criteriaSchema = z.object({
 router.get('/', requirePermission('Critere', 'read'), asyncHandler(async (req, res) => {
   const pool = await getPool();
   const result = await pool.request().query(`
-    SELECT critere_id AS id, section, libelle, localisation,
-           score_max AS scoreMax, poids_max AS poidsMax, ordre, created_at AS createdAt
-    FROM [CRITERE]
-    WHERE est_actif = 1
-    ORDER BY section ASC, ordre ASC, critere_id ASC
+    SELECT id, section, libelle, localisation, scoreMax, poidsMax, ordre, createdAt
+    FROM dbo.vw_CritereActive
+    ORDER BY section ASC, ordre ASC, id ASC
   `);
   res.json({ data: result.recordset });
 }));
@@ -36,15 +34,10 @@ router.post('/', requirePermission('Critere', 'create'), validate(criteriaSchema
     .input('section', sql.NVarChar(100), req.body.section)
     .input('libelle', sql.NVarChar(255), req.body.libelle)
     .input('localisation', sql.NVarChar(100), req.body.localisation)
-    .input('scoreMax', sql.Decimal(5, 2), req.body.scoreMax)
-    .input('poidsMax', sql.Decimal(5, 2), req.body.poidsMax)
+    .input('score_max', sql.Decimal(5, 2), req.body.scoreMax)
+    .input('poids_max', sql.Decimal(5, 2), req.body.poidsMax)
     .input('ordre', sql.Int, req.body.ordre || null)
-    .query(`
-      INSERT INTO [CRITERE] (section, libelle, localisation, score_max, poids_max, ordre)
-      OUTPUT inserted.critere_id AS id, inserted.section, inserted.libelle, inserted.localisation,
-             inserted.score_max AS scoreMax, inserted.poids_max AS poidsMax, inserted.ordre
-      VALUES (@section, @libelle, @localisation, @scoreMax, @poidsMax, @ordre)
-    `);
+    .execute('dbo.usp_CritereSave');
   await auditFromRequest(req, 'CRITERE_CREATE', result.recordset[0]);
   res.status(201).json({ data: result.recordset[0] });
 }));
@@ -52,21 +45,14 @@ router.post('/', requirePermission('Critere', 'create'), validate(criteriaSchema
 router.put('/:id', requirePermission('Critere', 'update'), validate(idParams, 'params'), validate(criteriaSchema), asyncHandler(async (req, res) => {
   const pool = await getPool();
   const result = await pool.request()
-    .input('id', sql.Int, req.params.id)
+    .input('critere_id', sql.Int, req.params.id)
     .input('section', sql.NVarChar(100), req.body.section)
     .input('libelle', sql.NVarChar(255), req.body.libelle)
     .input('localisation', sql.NVarChar(100), req.body.localisation)
-    .input('scoreMax', sql.Decimal(5, 2), req.body.scoreMax)
-    .input('poidsMax', sql.Decimal(5, 2), req.body.poidsMax)
+    .input('score_max', sql.Decimal(5, 2), req.body.scoreMax)
+    .input('poids_max', sql.Decimal(5, 2), req.body.poidsMax)
     .input('ordre', sql.Int, req.body.ordre || null)
-    .query(`
-      UPDATE [CRITERE]
-      SET section = @section, libelle = @libelle, localisation = @localisation,
-          score_max = @scoreMax, poids_max = @poidsMax, ordre = @ordre
-      OUTPUT inserted.critere_id AS id, inserted.section, inserted.libelle, inserted.localisation,
-             inserted.score_max AS scoreMax, inserted.poids_max AS poidsMax, inserted.ordre
-      WHERE critere_id = @id
-    `);
+    .execute('dbo.usp_CritereSave');
   await auditFromRequest(req, 'CRITERE_UPDATE', { id: req.params.id });
   res.json({ data: result.recordset[0] });
 }));

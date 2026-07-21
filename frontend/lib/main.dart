@@ -7,17 +7,17 @@ import 'src/session.dart';
 import 'src/ui.dart';
 
 void main() {
-  runApp(const QualiteAgenceApp());
+  runApp(const ResolvaApp());
 }
 
-class QualiteAgenceApp extends StatefulWidget {
-  const QualiteAgenceApp({super.key});
+class ResolvaApp extends StatefulWidget {
+  const ResolvaApp({super.key});
 
   @override
-  State<QualiteAgenceApp> createState() => _QualiteAgenceAppState();
+  State<ResolvaApp> createState() => _ResolvaAppState();
 }
 
-class _QualiteAgenceAppState extends State<QualiteAgenceApp> {
+class _ResolvaAppState extends State<ResolvaApp> {
   AppSession? _session;
   Locale _locale = const Locale('fr');
 
@@ -43,7 +43,7 @@ class _QualiteAgenceAppState extends State<QualiteAgenceApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: AppLocalizations.forLocale(_locale).t('Qualite Agence'),
+      title: AppLocalizations.forLocale(_locale).t('Resolva'),
       debugShowCheckedModeBanner: false,
       locale: _locale,
       supportedLocales: AppLocalizations.supportedLocales,

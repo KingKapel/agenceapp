@@ -1,14 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:qualite_agence/main.dart';
+import 'package:resolva/main.dart';
 
 void main() {
   testWidgets('shows the login screen', (WidgetTester tester) async {
-    await tester.pumpWidget(const QualiteAgenceApp());
+    await tester.pumpWidget(const ResolvaApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('FINCA'), findsOneWidget);
+    expect(find.text('Resolva'), findsAtLeastNWidgets(1));
+    expect(find.text('URL API'), findsNothing);
     expect(find.text('Email'), findsOneWidget);
-    expect(find.text('URL API'), findsOneWidget);
   });
 }

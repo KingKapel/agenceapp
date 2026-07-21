@@ -2,8 +2,8 @@ const { app } = require('./app');
 const { env } = require('./config/env');
 const { closePool } = require('./config/db');
 
-const server = app.listen(env.port, () => {
-  console.log(`API Qualite Agence disponible sur http://localhost:${env.port}`);
+const server = app.listen(env.port, '0.0.0.0', () => {
+  console.log(`API RESOLVA disponible sur http://0.0.0.0:${env.port}`);
 });
 
 const shutdown = async () => {

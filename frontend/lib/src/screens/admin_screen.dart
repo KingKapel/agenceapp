@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../download/image_picker.dart';
 import '../session.dart';
 import '../ui.dart';
 
@@ -87,14 +88,36 @@ class _AdminScreenState extends State<AdminScreen> {
                     for (final user in data.users)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.person_outline),
+                        leading: _UserAvatar(
+                          session: widget.session,
+                          userId: int.tryParse('${user['id']}') ?? 0,
+                        ),
                         title: Text('${user['prenom']} ${user['nom']}'),
                         subtitle: Text(
                           '${user['email']} - ${user['rolesActifs'] ?? context.l10n.t('aucun role actif')}',
                         ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.manage_accounts_outlined),
-                          onPressed: () => _openRoleHistory(user, data.roles),
+                        trailing: Wrap(
+                          spacing: 4,
+                          children: [
+                            IconButton(
+                              tooltip: context.l10n.t('Modifier'),
+                              icon: const Icon(Icons.edit_outlined),
+                              onPressed: () => _editUser(user),
+                            ),
+                            IconButton(
+                              tooltip: context.l10n.t(
+                                'Reinitialiser le mot de passe',
+                              ),
+                              icon: const Icon(Icons.password),
+                              onPressed: () => _resetPassword(user),
+                            ),
+                            IconButton(
+                              tooltip: context.l10n.t('Roles'),
+                              icon: const Icon(Icons.manage_accounts_outlined),
+                              onPressed: () =>
+                                  _openRoleHistory(user, data.roles),
+                            ),
+                          ],
                         ),
                       ),
                 ],
@@ -106,6 +129,289 @@ class _AdminScreenState extends State<AdminScreen> {
     );
   }
 
+  Future<void> _editUser(Map<String, dynamic> user) async {
+    final nom = TextEditingController(text: '${user['nom'] ?? ''}');
+    final postnom = TextEditingController(text: '${user['postnom'] ?? ''}');
+    final prenom = TextEditingController(text: '${user['prenom'] ?? ''}');
+    final contact = TextEditingController(text: '${user['contact'] ?? ''}');
+    final email = TextEditingController(text: '${user['email'] ?? ''}');
+    var estActif = user['estActif'] == true;
+
+    List<Map<String, dynamic>> photos = [];
+    var loadingPhotos = false;
+    var uploadingPhoto = false;
+
+    Future<void> loadPhotos(StateSetter setDialogState) async {
+      setDialogState(() => loadingPhotos = true);
+      try {
+        final response = await widget.session.api.get('/utilisateurs/${user['id']}/photos');
+        setDialogState(() {
+          photos = List<Map<String, dynamic>>.from(response['data'] as List);
+        });
+      } catch (_) {}
+      setDialogState(() => loadingPhotos = false);
+    }
+
+    final updated = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (photos.isEmpty && !loadingPhotos && !uploadingPhoto) {
+              loadPhotos(setDialogState);
+            }
+          });
+          return AlertDialog(
+            title: Text(context.l10n.t('Modifier utilisateur')),
+            content: SizedBox(
+              width: 560,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: prenom,
+                            decoration: InputDecoration(
+                              labelText: context.l10n.t('Prenom'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: nom,
+                            decoration: InputDecoration(
+                              labelText: context.l10n.t('Nom'),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: postnom,
+                      decoration: InputDecoration(
+                        labelText: context.l10n.t('Postnom'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: contact,
+                      decoration: InputDecoration(
+                        labelText: context.l10n.t('Contact'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: email,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: InputDecoration(
+                        labelText: context.l10n.t('Email'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: estActif,
+                      onChanged: (value) =>
+                          setDialogState(() => estActif = value),
+                      title: Text(context.l10n.t('Compte actif')),
+                    ),
+                    const Divider(height: 32),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          context.l10n.t('Photos de profil'),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: uploadingPhoto
+                              ? null
+                              : () {
+                                  pickImage((bytes, name) async {
+                                    setDialogState(() => uploadingPhoto = true);
+                                    try {
+                                      await widget.session.api.postMultipart(
+                                        '/utilisateurs/${user['id']}/photos',
+                                        bytes: bytes,
+                                        filename: name,
+                                        fieldName: 'fichier',
+                                        fields: {
+                                          'description': 'Avatar utilisateur',
+                                        },
+                                      );
+                                      await loadPhotos(setDialogState);
+                                    } catch (error) {
+                                      if (context.mounted) {
+                                        showAppSnackBar(context, message: error.toString(), isError: true);
+                                      }
+                                    } finally {
+                                      setDialogState(() => uploadingPhoto = false);
+                                    }
+                                  });
+                                },
+                          icon: const Icon(Icons.add_a_photo_outlined),
+                          label: Text(context.l10n.t('Ajouter')),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    if (loadingPhotos || uploadingPhoto)
+                      const Center(child: Padding(
+                        padding: EdgeInsets.all(12),
+                        child: CircularProgressIndicator(),
+                      ))
+                    else if (photos.isEmpty)
+                      const EmptyPanel('Aucune photo de profil')
+                    else
+                      SizedBox(
+                        height: 100,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: photos.length,
+                          itemBuilder: (context, index) {
+                            final photo = photos[index];
+                            final url = '${widget.session.api.baseUrl}${photo['image']}';
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 12),
+                              child: InkWell(
+                                onTap: () {
+                                  showDialog(
+                                    context: context,
+                                    builder: (context) => Dialog(
+                                      child: InkWell(
+                                        onTap: () => Navigator.pop(context),
+                                        child: Image.network(url, fit: BoxFit.contain),
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: Container(
+                                  width: 100,
+                                  decoration: BoxDecoration(
+                                    border: Border.all(color: AppPalette.line),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Image.network(
+                                      url,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (context, error, stackTrace) => const Center(
+                                        child: Icon(Icons.broken_image_outlined),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(context.l10n.t('Annuler')),
+            ),
+            FilledButton(
+              onPressed: () async {
+                await widget.session.api.patch(
+                  '/utilisateurs/${user['id']}',
+                  body: {
+                    'nom': nom.text,
+                    'postnom': postnom.text,
+                    'prenom': prenom.text,
+                    'contact': contact.text,
+                    'email': email.text,
+                    'estActif': estActif,
+                  },
+                );
+                if (context.mounted) Navigator.pop(context, true);
+              },
+              child: Text(context.l10n.t('Enregistrer')),
+            ),
+          ],
+        );
+       },
+      ),
+    );
+
+    for (final controller in [nom, postnom, prenom, contact, email]) {
+      controller.dispose();
+    }
+    if (updated == true) {
+      if (!mounted) return;
+      _reload();
+      showAppSnackBar(
+        context,
+        message: context.l10n.t('Utilisateur enregistre'),
+      );
+    }
+  }
+
+  Future<void> _resetPassword(Map<String, dynamic> user) async {
+    final password = TextEditingController(text: 'Password123');
+    var passwordVisible = false;
+
+    final reset = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(context.l10n.t('Reinitialiser le mot de passe')),
+          content: SizedBox(
+            width: 420,
+            child: TextField(
+              controller: password,
+              obscureText: !passwordVisible,
+              decoration: InputDecoration(
+                labelText: context.l10n.t('Nouveau mot de passe'),
+                suffixIcon: IconButton(
+                  onPressed: () =>
+                      setDialogState(() => passwordVisible = !passwordVisible),
+                  icon: Icon(
+                    passwordVisible ? Icons.visibility_off : Icons.visibility,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(context.l10n.t('Annuler')),
+            ),
+            FilledButton(
+              onPressed: () async {
+                await widget.session.api.patch(
+                  '/utilisateurs/${user['id']}/password',
+                  body: {'password': password.text},
+                );
+                if (context.mounted) Navigator.pop(context, true);
+              },
+              child: Text(context.l10n.t('Enregistrer')),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    password.dispose();
+    if (reset == true && mounted) {
+      showAppSnackBar(
+        context,
+        message: context.l10n.t('Mot de passe reinitialise'),
+      );
+    }
+  }
+
   Future<void> _createUser(List<Map<String, dynamic>> roles) async {
     final nom = TextEditingController();
     final postnom = TextEditingController();
@@ -113,6 +419,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final contact = TextEditingController(text: '+243');
     final email = TextEditingController();
     final password = TextEditingController(text: 'Password123');
+    var passwordVisible = false;
     int? roleId = roles.isNotEmpty
         ? int.tryParse('${roles.first['id']}')
         : null;
@@ -171,11 +478,23 @@ class _AdminScreenState extends State<AdminScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: password,
-                  obscureText: true,
-                  decoration: InputDecoration(
-                    labelText: context.l10n.t('Mot de passe initial'),
+                StatefulBuilder(
+                  builder: (context, setDialogState) => TextField(
+                    controller: password,
+                    obscureText: !passwordVisible,
+                    decoration: InputDecoration(
+                      labelText: context.l10n.t('Mot de passe initial'),
+                      suffixIcon: IconButton(
+                        onPressed: () => setDialogState(
+                          () => passwordVisible = !passwordVisible,
+                        ),
+                        icon: Icon(
+                          passwordVisible
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -232,7 +551,14 @@ class _AdminScreenState extends State<AdminScreen> {
     for (final controller in [nom, postnom, prenom, contact, email, password]) {
       controller.dispose();
     }
-    if (created == true) _reload();
+    if (created == true) {
+      if (!mounted) return;
+      _reload();
+      showAppSnackBar(
+        context,
+        message: context.l10n.t('Utilisateur enregistre'),
+      );
+    }
   }
 
   Future<void> _openRoleHistory(
@@ -244,7 +570,7 @@ class _AdminScreenState extends State<AdminScreen> {
     );
     final history = _asList(response['data']);
     if (!mounted) return;
-    await showDialog<void>(
+    final result = await showDialog<_RoleDialogResult>(
       context: context,
       builder: (context) => _RoleDialog(
         session: widget.session,
@@ -253,7 +579,11 @@ class _AdminScreenState extends State<AdminScreen> {
         history: history,
       ),
     );
+    if (!mounted) return;
     _reload();
+    if (result != null) {
+      showAppSnackBar(context, message: context.l10n.t(result.message));
+    }
   }
 
   static List<Map<String, dynamic>> _asList(Object? value) {
@@ -382,7 +712,9 @@ class _RoleDialog extends StatelessWidget {
         ],
       ),
     );
-    if (assigned == true && context.mounted) Navigator.pop(context);
+    if (assigned == true && context.mounted) {
+      Navigator.pop(context, const _RoleDialogResult('Role attribue'));
+    }
   }
 
   Future<void> _revoke(
@@ -392,8 +724,16 @@ class _RoleDialog extends StatelessWidget {
     await session.api.post(
       '/utilisateurs/${user['id']}/roles/${attribution['id']}/revoquer',
     );
-    if (context.mounted) Navigator.pop(context);
+    if (context.mounted) {
+      Navigator.pop(context, const _RoleDialogResult('Role revoque'));
+    }
   }
+}
+
+class _RoleDialogResult {
+  const _RoleDialogResult(this.message);
+
+  final String message;
 }
 
 class _AdminData {
@@ -401,4 +741,66 @@ class _AdminData {
 
   final List<Map<String, dynamic>> users;
   final List<Map<String, dynamic>> roles;
+}
+
+class _UserAvatar extends StatefulWidget {
+  const _UserAvatar({required this.session, required this.userId});
+
+  final AppSession session;
+  final int userId;
+
+  @override
+  State<_UserAvatar> createState() => _UserAvatarState();
+}
+
+class _UserAvatarState extends State<_UserAvatar> {
+  String? _imageUrl;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final response = await widget.session.api.get('/utilisateurs/${widget.userId}/photos');
+      final list = response['data'] as List?;
+      if (list != null && list.isNotEmpty) {
+        final latest = list.first;
+        if (mounted) {
+          setState(() {
+            _imageUrl = '${widget.session.api.baseUrl}${latest['image']}';
+          });
+        }
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _loaded = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_loaded) {
+      return const CircleAvatar(
+        radius: 20,
+        child: SizedBox(
+          width: 16,
+          height: 16,
+          child: CircularProgressIndicator(strokeWidth: 1.5),
+        ),
+      );
+    }
+    if (_imageUrl == null) {
+      return const CircleAvatar(
+        radius: 20,
+        child: Icon(Icons.person_outline),
+      );
+    }
+    return CircleAvatar(
+      radius: 20,
+      backgroundImage: NetworkImage(_imageUrl!),
+      onForegroundImageError: (error, stackTrace) {},
+    );
+  }
 }

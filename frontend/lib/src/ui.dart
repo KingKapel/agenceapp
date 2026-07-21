@@ -81,7 +81,7 @@ class FincaLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final markSize = compact ? 40.0 : 56.0;
+    final markSize = compact ? 40.0 : 70.0;
     final titleStyle =
         (compact
                 ? Theme.of(context).textTheme.titleMedium
@@ -91,34 +91,11 @@ class FincaLogo extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
+        Image.asset(
+          'assets/images/resolva_logo.jpeg',
           width: markSize,
           height: markSize,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppPalette.magenta, AppPalette.navy],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: AppPalette.magenta.withValues(alpha: 0.18),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Center(
-            child: Text(
-              'F',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: compact ? 24 : 34,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
+          fit: BoxFit.contain,
         ),
         const SizedBox(width: 12),
         Column(
@@ -209,6 +186,32 @@ String formatScore(Object? value) {
   final number = num.tryParse(value.toString());
   if (number == null) return value.toString();
   return '${number.toStringAsFixed(1)}%';
+}
+
+void showAppSnackBar(
+  BuildContext context, {
+  required String message,
+  bool isError = false,
+}) {
+  final color = isError ? AppPalette.coral : AppPalette.teal;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: color,
+        content: Row(
+          children: [
+            Icon(
+              isError ? Icons.error_outline : Icons.check_circle_outline,
+              color: Colors.white,
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(message)),
+          ],
+        ),
+      ),
+    );
 }
 
 class AppCard extends StatelessWidget {

@@ -1,17 +1,17 @@
 -- ============================================================
--- Base de données : QUALITEAGENCEBD
+-- Base de données : ResolvaBD
 -- SGBD : PostgreSQL 14+
 -- ============================================================
 
 -- 1. Création de la base de données
-DROP DATABASE IF EXISTS QUALITEAGENCEBD;
-CREATE DATABASE QUALITEAGENCEBD
+DROP DATABASE IF EXISTS ResolvaBD;
+CREATE DATABASE ResolvaBD
     WITH ENCODING 'UTF8'
     LC_COLLATE = 'fr_FR.UTF-8'
     LC_CTYPE = 'fr_FR.UTF-8'
     TEMPLATE = template0;
 
-\c QUALITEAGENCEBD;
+\c ResolvaBD;
 
 -- ============================================================
 -- 2. Création des types ENUM
@@ -346,7 +346,7 @@ INSERT INTO PERMISSION (nom, ressource, action, role_id) VALUES
 -- 5.3. Insertion d'un administrateur par défaut (mot de passe : admin123)
 -- Le mot de passe est hashé en BCrypt (exemple fictif)
 INSERT INTO UTILISATEUR (nom, postnom, prenom, contact, email, password_hash, role) VALUES
-('Admin', 'SYSTEM', 'Super', '+243999999999', 'admin@qualiteagence.com', '$2b$10$9fZ7mW3rE8fG5hJ6kL2pQeR9sT7uV1wX3yZ4aB5cD6eF7gH8iJ9kL0mN1oP2', 'admin');
+('Admin', 'SYSTEM', 'Super', '+243999999999', 'admin@Resolva.com', '$2b$10$9fZ7mW3rE8fG5hJ6kL2pQeR9sT7uV1wX3yZ4aB5cD6eF7gH8iJ9kL0mN1oP2', 'admin');
 
 -- 5.4. Attribution du rôle Admin à l'utilisateur administrateur
 INSERT INTO ATTRIBUTION_ROLE (date_debut, est_actif, motif, utilisateur_id, role_id)

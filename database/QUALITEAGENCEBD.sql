@@ -1,5 +1,5 @@
 -- ============================================================
--- Base de donnees : QUALITEAGENCEBD
+-- Base de donnees : CDRESOLVABD
 -- SGBD : Microsoft SQL Server
 -- Application : Monitoring et evaluation de la qualite des agences
 -- ============================================================
@@ -7,17 +7,17 @@
 USE [master];
 GO
 
-IF DB_ID(N'QUALITEAGENCEBD') IS NOT NULL
+IF DB_ID(N'CDRESOLVABD') IS NOT NULL
 BEGIN
-    ALTER DATABASE [QUALITEAGENCEBD] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-    DROP DATABASE [QUALITEAGENCEBD];
+    ALTER DATABASE [CDRESOLVABD] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+    DROP DATABASE [CDRESOLVABD];
 END;
 GO
 
-CREATE DATABASE [QUALITEAGENCEBD];
+CREATE DATABASE [CDRESOLVABD];
 GO
 
-USE [QUALITEAGENCEBD];
+USE [CDRESOLVABD];
 GO
 
 -- ============================================================
@@ -316,10 +316,10 @@ INSERT INTO [ROLE] (code, nom, description) VALUES
 ('agent_controle', 'Agent de Controle', 'Saisie des notes de controle terrain'),
 ('agent_risque', 'Agent de Risque', 'Saisie des notes et analyse des vulnerabilites'),
 ('agent_conformite', 'Agent de Conformite', 'Verification de la conformite reglementaire'),
-('agent_marketing', 'Agent Marketing', 'Membre du comite et responsable potentiel des travaux'),
-('agent_administration', 'Agent Administration', 'Membre du comite et responsable potentiel des travaux'),
+('agent_marketing', 'Agent Marketing', 'Membre consultatif du comite et responsable potentiel des travaux'),
+('agent_administration', 'Agent Administration', 'Membre consultatif du comite et responsable potentiel des travaux'),
 ('agent_informatique', 'Agent Informatique', 'Lecture technique et maintenance'),
-('membre_direction', 'Membre Direction', 'Avis et approbation des resolutions'),
+('membre_direction', 'Membre Direction', 'Avis final, approbation des resolutions et affectation des travaux'),
 ('agent_audit', 'Agent Audit', 'Lecture et audit interne'),
 ('chef_agence', 'Chef d''Agence', 'Validation finale des travaux'),
 ('comptable', 'Comptable', 'Validation finale volet financier'),
@@ -348,13 +348,22 @@ CROSS JOIN (VALUES
 WHERE r.code IN ('agent_controle', 'agent_risque', 'agent_conformite', 'chef_agence', 'comptable');
 
 INSERT INTO [PERMISSION] (nom, ressource, action, role_id)
-SELECT CONCAT('committee_', v.ressource, '_', v.action), v.ressource, v.action, r.role_id
+SELECT CONCAT('committee_advisory_', v.ressource, '_', v.action), v.ressource, v.action, r.role_id
 FROM [ROLE] r
 CROSS JOIN (VALUES
     ('Agence','read'), ('Critere','read'), ('Evaluation','read'), ('Evaluation','create'), ('Evaluation','close'), ('Note','create'),
-    ('Resolution','read'), ('Resolution','approve'), ('Avis','create'), ('Travail','read'), ('Travail','create'), ('Travail','update'), ('Preuve','create')
+    ('Resolution','read'), ('Avis','create'), ('Travail','read'), ('Travail','update'), ('Preuve','create')
 ) AS v(ressource, action)
-WHERE r.code IN ('agent_marketing', 'agent_administration', 'membre_direction');
+WHERE r.code IN ('agent_marketing', 'agent_administration');
+
+INSERT INTO [PERMISSION] (nom, ressource, action, role_id)
+SELECT CONCAT('committee_direction_', v.ressource, '_', v.action), v.ressource, v.action, r.role_id
+FROM [ROLE] r
+CROSS JOIN (VALUES
+    ('Agence','read'), ('Critere','read'), ('Evaluation','read'), ('Evaluation','create'), ('Evaluation','close'), ('Note','create'),
+    ('Resolution','read'), ('Resolution','approve'), ('Avis','create'), ('Travail','read'), ('Travail','create')
+) AS v(ressource, action)
+WHERE r.code = 'membre_direction';
 
 INSERT INTO [PERMISSION] (nom, ressource, action, role_id)
 SELECT CONCAT('read_', v.ressource, '_', v.action), v.ressource, v.action, r.role_id
@@ -373,7 +382,7 @@ CROSS JOIN (VALUES
 WHERE r.code IN ('chef_agence', 'comptable');
 
 INSERT INTO [UTILISATEUR] (nom, postnom, prenom, contact, email, password_hash, role) VALUES
-('Admin', 'SYSTEM', 'Super', '+243999999999', 'admin@qualiteagence.com', '$2b$10$9J8Fv0VJCR8xNvrEu7t8v.3wV5mvmf6XHduxthp9Q4nLrVVOet.GG', 'admin_systeme');
+('Admin', 'SYSTEM', 'Super', '+243999999999', 'admin@Resolva.com', '$2b$10$9J8Fv0VJCR8xNvrEu7t8v.3wV5mvmf6XHduxthp9Q4nLrVVOet.GG', 'admin_systeme');
 
 INSERT INTO [ATTRIBUTION_ROLE] (utilisateur_id, role_id, motif)
 SELECT 1, role_id, 'Administrateur par defaut'
@@ -427,7 +436,7 @@ INSERT INTO [PARAMETRE_SYSTEME] (cle, valeur, description) VALUES
 ('session_timeout_minutes', '30', 'Expiration de session apres inactivite');
 GO
 
--- Identifiants initiaux : admin@qualiteagence.com / admin123
+-- Identifiants initiaux : admin@Resolva.com / admin123
 -- ============================================================
 -- FIN DU SCRIPT
 -- ============================================================

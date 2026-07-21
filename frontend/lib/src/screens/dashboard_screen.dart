@@ -140,9 +140,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
       leading: const Icon(Icons.fact_check_outlined),
       title: Text('${row['agence']}'),
       subtitle: Text(
-        '${formatScore(row['score'])} - ${formatDate(row['created_at'])}',
+        '${context.l10n.t('Derniere evaluation')}: ${formatDate(row['createdAt'] ?? row['created_at'])}',
       ),
-      trailing: StatusBadge(row['statut']?.toString()),
+      trailing: Wrap(
+        spacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            '${context.l10n.t('Score')}: ${formatScore(row['score'])}',
+            style: const TextStyle(fontWeight: FontWeight.w900),
+          ),
+          StatusBadge(row['statut']?.toString()),
+        ],
+      ),
     );
   }
 
@@ -158,12 +168,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
       title: Text('${row['nom']}'),
       subtitle: Text(
         location.isEmpty
-            ? '${strings.t('Code')} ${row['code']}'
-            : '${strings.t('Code')} ${row['code']} - $location',
+            ? '${strings.t('Code')} ${row['code']} - ${strings.t('Derniere evaluation')}: ${formatDate(row['derniereEvaluation'])}'
+            : '${strings.t('Code')} ${row['code']} - $location - ${strings.t('Derniere evaluation')}: ${formatDate(row['derniereEvaluation'])}',
       ),
-      trailing: Text(
-        formatScore(row['meilleurScore']),
-        style: const TextStyle(fontWeight: FontWeight.w900),
+      trailing: Wrap(
+        spacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            '${strings.t('Score')}: ${formatScore(row['dernierScore'] ?? row['meilleurScore'])}',
+            style: const TextStyle(fontWeight: FontWeight.w900),
+          ),
+          StatusBadge(row['dernierStatut']?.toString()),
+        ],
       ),
     );
   }

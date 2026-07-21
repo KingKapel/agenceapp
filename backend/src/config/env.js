@@ -26,7 +26,7 @@ const env = {
 
     const baseConfig = {
       server: process.env.DB_SERVER || 'localhost',
-      database: process.env.DB_NAME || 'QUALITEAGENCEBD',
+      database: process.env.DB_NAME || 'CDRESOLVABD',
       options,
       pool: {
         max: 10,

@@ -1,0 +1,10 @@
+C:/iaproject/resolva/build/CMakeFiles/INSTALL.dir
+C:/iaproject/resolva/build/CMakeFiles/ALL_BUILD.dir
+C:/iaproject/resolva/build/CMakeFiles/ZERO_CHECK.dir
+C:/iaproject/resolva/build/flutter/CMakeFiles/flutter_wrapper_plugin.dir
+C:/iaproject/resolva/build/flutter/CMakeFiles/flutter_wrapper_app.dir
+C:/iaproject/resolva/build/flutter/CMakeFiles/flutter_assemble.dir
+C:/iaproject/resolva/build/flutter/CMakeFiles/INSTALL.dir
+C:/iaproject/resolva/build/runner/CMakeFiles/resolva.dir
+C:/iaproject/resolva/build/runner/CMakeFiles/INSTALL.dir
+C:/iaproject/resolva/build/runner/CMakeFiles/ALL_BUILD.dir

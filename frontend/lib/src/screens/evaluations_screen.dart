@@ -4,9 +4,14 @@ import '../session.dart';
 import '../ui.dart';
 
 class EvaluationsScreen extends StatefulWidget {
-  const EvaluationsScreen({super.key, required this.session});
+  const EvaluationsScreen({
+    super.key,
+    required this.session,
+    this.onResolutionCreated,
+  });
 
   final AppSession session;
+  final ValueChanged<int>? onResolutionCreated;
 
   @override
   State<EvaluationsScreen> createState() => _EvaluationsScreenState();
@@ -93,7 +98,7 @@ class _EvaluationsScreenState extends State<EvaluationsScreen> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            formatScore(evaluation['scoreTotal']),
+                            '${context.l10n.t('Score')}: ${formatScore(evaluation['scoreTotal'])}',
                             style: const TextStyle(fontWeight: FontWeight.w900),
                           ),
                           StatusBadge(evaluation['statut']?.toString()),
@@ -115,40 +120,82 @@ class _EvaluationsScreenState extends State<EvaluationsScreen> {
         : null;
     final created = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.l10n.t('Nouvelle evaluation')),
-        content: DropdownButtonFormField<int>(
-          initialValue: agenceId,
-          items: [
-            for (final agence in agences)
-              DropdownMenuItem(
-                value: int.tryParse('${agence['id']}'),
-                child: Text('${agence['nom']} (${agence['code']})'),
+      builder: (context) {
+        var creating = false;
+        return StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: Text(context.l10n.t('Nouvelle evaluation')),
+            content: DropdownButtonFormField<int>(
+              initialValue: agenceId,
+              items: [
+                for (final agence in agences)
+                  DropdownMenuItem(
+                    value: int.tryParse('${agence['id']}'),
+                    child: Text('${agence['nom']} (${agence['code']})'),
+                  ),
+              ],
+              onChanged: creating ? null : (value) => agenceId = value,
+              decoration: InputDecoration(labelText: context.l10n.t('Agence')),
+            ),
+            actions: [
+              TextButton(
+                onPressed: creating
+                    ? null
+                    : () => Navigator.pop(context, false),
+                child: Text(context.l10n.t('Annuler')),
               ),
-          ],
-          onChanged: (value) => agenceId = value,
-          decoration: InputDecoration(labelText: context.l10n.t('Agence')),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.l10n.t('Annuler')),
+              FilledButton.icon(
+                onPressed: creating
+                    ? null
+                    : () async {
+                        if (agenceId == null) return;
+                        setDialogState(() => creating = true);
+                        try {
+                          await widget.session.api.post(
+                            '/evaluations',
+                            body: {'agenceId': agenceId},
+                          );
+                          if (context.mounted) Navigator.pop(context, true);
+                        } catch (error) {
+                          if (context.mounted) {
+                            showAppSnackBar(
+                              context,
+                              message: error.toString(),
+                              isError: true,
+                            );
+                          }
+                        } finally {
+                          if (context.mounted) {
+                            setDialogState(() => creating = false);
+                          }
+                        }
+                      },
+                icon: creating
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.add),
+                label: Text(
+                  creating
+                      ? context.l10n.t('Enregistrement en cours')
+                      : context.l10n.t('Creer'),
+                ),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () async {
-              if (agenceId == null) return;
-              await widget.session.api.post(
-                '/evaluations',
-                body: {'agenceId': agenceId},
-              );
-              if (context.mounted) Navigator.pop(context, true);
-            },
-            child: Text(context.l10n.t('Creer')),
-          ),
-        ],
-      ),
+        );
+      },
     );
-    if (created == true) _reload();
+    if (created == true) {
+      if (!mounted) return;
+      _reload();
+      showAppSnackBar(context, message: context.l10n.t('Evaluation creee'));
+    }
   }
 
   Future<void> _openEvaluation(
@@ -161,7 +208,7 @@ class _EvaluationsScreenState extends State<EvaluationsScreen> {
     final detail = Map<String, dynamic>.from(detailResponse['data'] as Map);
     if (!mounted) return;
 
-    await showDialog<void>(
+    final saveResult = await showDialog<_EvaluationSaveResult>(
       context: context,
       builder: (context) => _EvaluationDialog(
         session: widget.session,
@@ -169,7 +216,19 @@ class _EvaluationsScreenState extends State<EvaluationsScreen> {
         criteres: criteres,
       ),
     );
+    if (!mounted) return;
     _reload();
+    if (saveResult == null) return;
+
+    final message = saveResult.resolutionId != null
+        ? 'Evaluation cloturee et resolution creee'
+        : saveResult.closed
+        ? 'Evaluation cloturee'
+        : 'Evaluation enregistree';
+    showAppSnackBar(context, message: context.l10n.t(message));
+    if (saveResult.resolutionId != null) {
+      widget.onResolutionCreated?.call(saveResult.resolutionId!);
+    }
   }
 
   static List<Map<String, dynamic>> _asList(Object? value) {
@@ -259,12 +318,34 @@ class _EvaluationDialogState extends State<_EvaluationDialog> {
           },
         );
       }
-      if (close) {
-        await widget.session.api.post(
+      int? resolutionId;
+      final shouldClose =
+          close ||
+          (_scorableCriteriaCount > 0 &&
+              _completedCriteriaCount == _scorableCriteriaCount);
+      if (shouldClose) {
+        final response = await widget.session.api.post(
           '/evaluations/${widget.detail['id']}/cloturer',
         );
+        final data = response['data'];
+        final resolution = data is Map ? data['resolution'] : null;
+        if (resolution is Map) {
+          resolutionId = int.tryParse('${resolution['id']}');
+        }
       }
-      if (mounted) Navigator.pop(context);
+      if (mounted) {
+        Navigator.pop(
+          context,
+          _EvaluationSaveResult(
+            closed: shouldClose,
+            resolutionId: resolutionId,
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        showAppSnackBar(context, message: error.toString(), isError: true);
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -275,10 +356,17 @@ class _EvaluationDialogState extends State<_EvaluationDialog> {
     final closed = [
       'CLOTUREE',
       'CLOTUREE_BONNE',
+      'MAUVAISE_AGENCE',
       'ARCHIVEE',
       'TERMINEE',
     ].contains(widget.detail['statut']);
     final grouped = _groupCriteria(widget.criteres);
+    final completedCount = _completedCriteriaCount;
+    final totalCount = _scorableCriteriaCount;
+    final displayedScore = closed ? widget.detail['scoreTotal'] : _draftScore;
+    final displayedStatus = closed
+        ? widget.detail['statut']?.toString()
+        : _draftStatus(displayedScore);
     return AlertDialog(
       title: Text('${context.l10n.t('Evaluation')} ${widget.detail['agence']}'),
       content: SizedBox(
@@ -287,13 +375,28 @@ class _EvaluationDialogState extends State<_EvaluationDialog> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (_saving) ...[
+                const LinearProgressIndicator(),
+                const SizedBox(height: 12),
+                Text(
+                  context.l10n.t('Enregistrement en cours'),
+                  style: const TextStyle(
+                    color: AppPalette.muted,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               Wrap(
                 spacing: 12,
                 runSpacing: 8,
                 children: [
-                  StatusBadge(widget.detail['statut']?.toString()),
+                  StatusBadge(displayedStatus),
                   Text(
-                    '${context.l10n.t('Score')}: ${formatScore(widget.detail['scoreTotal'])}',
+                    '${context.l10n.t('Score')}: ${formatScore(displayedScore)}',
+                  ),
+                  Text(
+                    '${context.l10n.t('Notes saisies')}: $completedCount/$totalCount',
                   ),
                   Text(_agencyLocation(context, widget.detail)),
                 ],
@@ -339,6 +442,46 @@ class _EvaluationDialogState extends State<_EvaluationDialog> {
         .whereType<Map>()
         .map((item) => Map<String, dynamic>.from(item))
         .toList();
+  }
+
+  int get _completedCriteriaCount =>
+      _states.values.where((value) => value != null).length;
+
+  int get _scorableCriteriaCount => widget.criteres
+      .where((critere) => int.tryParse('${critere['id']}') != null)
+      .length;
+
+  double? get _draftScore {
+    if (_completedCriteriaCount == 0) return null;
+
+    var weightedScore = 0.0;
+    var totalWeight = 0.0;
+    for (final critere in widget.criteres) {
+      final id = int.tryParse('${critere['id']}');
+      if (id == null) continue;
+
+      final scoreMax = double.tryParse('${critere['scoreMax']}') ?? 2.0;
+      final poidsMax = double.tryParse('${critere['poidsMax']}') ?? 1.0;
+      if (scoreMax <= 0 || poidsMax <= 0) continue;
+
+      totalWeight += poidsMax;
+      final state = _states[id];
+      if (state != null) {
+        weightedScore += (state / scoreMax) * poidsMax;
+      }
+    }
+
+    if (totalWeight == 0) return null;
+    return (weightedScore / totalWeight) * 100;
+  }
+
+  String? _draftStatus(Object? score) {
+    final number = num.tryParse(score?.toString() ?? '');
+    if (number == null) return widget.detail['statut']?.toString();
+    if (_completedCriteriaCount < _scorableCriteriaCount) {
+      return widget.detail['statut']?.toString();
+    }
+    return number >= 50 ? 'CLOTUREE_BONNE' : 'MAUVAISE_AGENCE';
   }
 
   static Map<String, List<Map<String, dynamic>>> _groupCriteria(
@@ -542,4 +685,14 @@ class _EvaluationData {
   final List<Map<String, dynamic>> evaluations;
   final List<Map<String, dynamic>> agences;
   final List<Map<String, dynamic>> criteres;
+}
+
+class _EvaluationSaveResult {
+  const _EvaluationSaveResult({
+    required this.closed,
+    required this.resolutionId,
+  });
+
+  final bool closed;
+  final int? resolutionId;
 }

@@ -10,15 +10,12 @@ const writeAudit = async ({ userId, roleId, action, details, ip }) => {
   try {
     const pool = await getPool();
     await pool.request()
-      .input('userId', sql.Int, userId || null)
-      .input('roleId', sql.Int, roleId || null)
+      .input('user_id', sql.Int, userId || null)
+      .input('role_id', sql.Int, roleId || null)
       .input('action', sql.NVarChar(255), action)
       .input('details', sql.NVarChar(sql.MAX), serializeDetails(details))
       .input('ip', sql.VarChar(45), ip || null)
-      .query(`
-        INSERT INTO [AUDIT_LOG] (utilisateur_id, role_id, action, details, adresse_ip)
-        VALUES (@userId, @roleId, @action, @details, @ip)
-      `);
+      .execute('dbo.usp_AuditWrite');
   } catch (error) {
     console.error('Audit log failed:', error.message);
   }

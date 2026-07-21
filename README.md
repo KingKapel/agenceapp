@@ -6,24 +6,26 @@ Application de monitoring et d'evaluation de la qualite des agences, construite 
 
 - [backend](backend) : API Node.js/Express avec authentification JWT, RBAC temporel, audit, evaluations, resolutions, travaux et preuves.
 - [frontend](frontend) : application Flutter multi-plateforme avec tableau de bord, formulaires de notation, comite, travaux et administration.
-- [database/QUALITEAGENCEBD.sql](database/QUALITEAGENCEBD.sql) : schema SQL Server converti depuis le modele d'analyse.
+- [database/ResolvaBD.sql](database/ResolvaBD.sql) : schema SQL Server de la base `CDRESOLVABD`, converti depuis le modele d'analyse.
 - [database/migrations/20260626_localisation_formulaire.sql](database/migrations/20260626_localisation_formulaire.sql) : migration pour ajouter la localisation des agences et le referentiel Excel a une base deja creee.
+- [database/migrations/20260709_database_objects_cdresolvabd.sql](database/migrations/20260709_database_objects_cdresolvabd.sql) : migration des vues, fonctions et procedures stockees consommees par le backend.
 
 ## Demarrage SQL Server
 
 1. Verifier que SQL Server est lance.
-2. Executer le script [database/QUALITEAGENCEBD.sql](database/QUALITEAGENCEBD.sql) avec `sqlcmd` ou SQL Server Management Studio.
+2. Executer le script [database/ResolvaBD.sql](database/ResolvaBD.sql) avec `sqlcmd` ou SQL Server Management Studio.
 
 ```powershell
-sqlcmd -S localhost -U sa -P "YourStrongPassword!" -i database\QUALITEAGENCEBD.sql
+sqlcmd -S localhost -U sa -P "YourStrongPassword!" -i database\ResolvaBD.sql
 ```
 
-Identifiants initiaux : `admin@qualiteagence.com` / `admin123`.
+Identifiants initiaux : `admin@Resolva.com` / `admin123`.
 
 Si la base existe deja avec l'ancien schema, executer plutot la migration :
 
 ```powershell
 sqlcmd -S localhost -U sa -P "YourStrongPassword!" -i database\migrations\20260626_localisation_formulaire.sql
+sqlcmd -S localhost -U sa -P "YourStrongPassword!" -i database\migrations\20260709_database_objects_cdresolvabd.sql
 ```
 
 ## Backend
@@ -42,19 +44,41 @@ Pour l'instance locale creee pendant cette session, le backend utilise une conne
 ```env
 DB_SERVER=KAPEL-SADIKI-PC
 DB_INSTANCE=KAPELSERVER
-DB_NAME=QUALITEAGENCEBD
+DB_NAME=CDRESOLVABD
 DB_TRUSTED_CONNECTION=true
 ```
 
 L'API expose `http://localhost:4000/api` par defaut.
 
+## Lancement Global (Backend + Frontend)
+
+Pour lancer le backend et le frontend web local simultanément en une seule commande en respectant les ports configurés :
+
+```powershell
+.\run_all.ps1
+```
+
+Ce script détecte automatiquement les ports configurés dans vos fichiers `.env` du backend et du frontend, et ouvre deux terminaux séparés pour exécuter les deux applications.
+
 ## Frontend Flutter
 
 ```powershell
 cd frontend
+copy .env.example .env
 flutter pub get
-flutter run -d chrome
+.\tool\run_web.ps1
 ```
+
+Le frontend web local est lance sur `http://localhost:3000`.
+
+Le port web et l'URL API sont centralises dans [frontend/.env](frontend/.env) :
+
+```env
+FRONTEND_WEB_PORT=3000
+API_BASE_URL=http://localhost:4000/api
+```
+
+Pour changer le port local du frontend, modifier seulement `FRONTEND_WEB_PORT` puis relancer `.\tool\run_web.ps1`.
 
 L'URL API n'est pas saisie sur l'ecran de connexion. Elle est configuree au lancement/build avec `API_BASE_URL`, afin de garder le meme backend pour le frontend web et mobile.
 

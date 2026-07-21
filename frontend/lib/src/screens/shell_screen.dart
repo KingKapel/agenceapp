@@ -21,6 +21,7 @@ class ShellScreen extends StatefulWidget {
 
 class _ShellScreenState extends State<ShellScreen> {
   int _selectedIndex = 0;
+  int? _generatedResolutionId;
 
   List<_ShellDestination> get _destinations {
     return [
@@ -39,13 +40,24 @@ class _ShellScreenState extends State<ShellScreen> {
         _ShellDestination(
           'Evaluations',
           Icons.fact_check_outlined,
-          EvaluationsScreen(session: widget.session),
+          EvaluationsScreen(
+            session: widget.session,
+            onResolutionCreated: _openGeneratedResolution,
+          ),
         ),
       if (widget.session.can('Resolution', 'read'))
         _ShellDestination(
           'Resolutions',
           Icons.groups_2_outlined,
-          ResolutionsScreen(session: widget.session),
+          ResolutionsScreen(
+            session: widget.session,
+            autoOpenResolutionId: _generatedResolutionId,
+            onAutoOpenHandled: () {
+              if (_generatedResolutionId != null) {
+                setState(() => _generatedResolutionId = null);
+              }
+            },
+          ),
         ),
       if (widget.session.can('Travail', 'read'))
         _ShellDestination(
@@ -60,6 +72,17 @@ class _ShellScreenState extends State<ShellScreen> {
           AdminScreen(session: widget.session),
         ),
     ];
+  }
+
+  void _openGeneratedResolution(int resolutionId) {
+    final resolutionIndex = _destinations.indexWhere(
+      (destination) => destination.label == 'Resolutions',
+    );
+    if (resolutionIndex < 0) return;
+    setState(() {
+      _generatedResolutionId = resolutionId;
+      _selectedIndex = resolutionIndex;
+    });
   }
 
   @override

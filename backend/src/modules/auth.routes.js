@@ -27,9 +27,9 @@ router.post('/login', validate(loginSchema), asyncHandler(async (req, res) => {
   const result = await pool.request()
     .input('email', sql.NVarChar(255), email)
     .query(`
-      SELECT utilisateur_id AS id, password_hash
-      FROM [UTILISATEUR]
-      WHERE email = @email AND est_actif = 1
+      SELECT id, password_hash
+      FROM dbo.vw_LoginUser
+      WHERE email = @email
     `);
 
   const user = result.recordset[0];

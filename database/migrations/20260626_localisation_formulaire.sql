@@ -1,5 +1,5 @@
 -- Migration non destructive : localisation des agences + formulaire Excel Monitoring Branch
-USE [QUALITEAGENCEBD];
+USE [CDRESOLVABD];
 GO
 
 IF COL_LENGTH('AGENCE', 'province') IS NULL ALTER TABLE [AGENCE] ADD province NVARCHAR(100) NULL;

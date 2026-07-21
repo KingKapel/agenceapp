@@ -3,21 +3,16 @@ const { getPool, sql } = require('../config/db');
 const { env } = require('../config/env');
 const { HttpError } = require('../utils/http-error');
 
-const activeRolePredicate = `
-  ar.est_actif = 1
-  AND ar.date_debut <= SYSUTCDATETIME()
-  AND (ar.date_fin IS NULL OR ar.date_fin >= SYSUTCDATETIME())
-`;
-
 const loadSecurityContext = async (userId) => {
   const pool = await getPool();
   const userResult = await pool.request()
     .input('id', sql.Int, userId)
     .query(`
-      SELECT utilisateur_id AS id, nom, postnom, prenom, contact, email, role,
-             session_version, est_actif, created_at, updated_at
-      FROM [UTILISATEUR]
-      WHERE utilisateur_id = @id AND est_actif = 1
+          SELECT id, nom, postnom, prenom, contact, email, role,
+            sessionVersion AS session_version, estActif AS est_actif,
+            createdAt AS created_at, updatedAt AS updated_at
+          FROM dbo.vw_UserSummary
+          WHERE id = @id AND estActif = 1
     `);
 
   const user = userResult.recordset[0];
@@ -26,23 +21,19 @@ const loadSecurityContext = async (userId) => {
   const rolesResult = await pool.request()
     .input('id', sql.Int, userId)
     .query(`
-      SELECT r.role_id AS id, r.code, r.nom, ar.attribution_role_id AS attributionId,
-             ar.date_debut AS dateDebut, ar.date_fin AS dateFin
-      FROM [ATTRIBUTION_ROLE] ar
-      INNER JOIN [ROLE] r ON r.role_id = ar.role_id
-      WHERE ar.utilisateur_id = @id AND ${activeRolePredicate}
-      ORDER BY r.nom
+      SELECT id, code, nom, attributionId, dateDebut, dateFin
+      FROM dbo.vw_ActiveUserRole
+      WHERE utilisateurId = @id
+      ORDER BY nom
     `);
 
   const permissionsResult = await pool.request()
     .input('id', sql.Int, userId)
     .query(`
-      SELECT DISTINCT p.permission_id AS id, p.nom, p.ressource, p.action
-      FROM [PERMISSION] p
-      INNER JOIN [ROLE] r ON r.role_id = p.role_id
-      INNER JOIN [ATTRIBUTION_ROLE] ar ON ar.role_id = r.role_id
-      WHERE ar.utilisateur_id = @id AND ${activeRolePredicate}
-      ORDER BY p.ressource, p.action
+      SELECT id, nom, ressource, action
+      FROM dbo.vw_UserPermission
+      WHERE utilisateurId = @id
+      ORDER BY ressource, action
     `);
 
   const roles = rolesResult.recordset;
@@ -101,6 +92,14 @@ const requireAnyRole = (...roleCodes) => (req, res, next) => {
   return next(new HttpError(403, 'Role insuffisant'));
 };
 
+const requireRole = (...roleCodes) => (req, res, next) => {
+  if (roleCodes.some((role) => req.security?.roleCodes?.has(role))) {
+    return next();
+  }
+
+  return next(new HttpError(403, 'Role insuffisant'));
+};
+
 const requirePermission = (ressource, action) => (req, res, next) => {
   if (isAdmin(req) || req.security.permissionKeys.has(`${ressource}:${action}`)) {
     return next();
@@ -113,6 +112,7 @@ module.exports = {
   authenticate,
   loadSecurityContext,
   requireAnyRole,
+  requireRole,
   requirePermission,
   signSession
 };

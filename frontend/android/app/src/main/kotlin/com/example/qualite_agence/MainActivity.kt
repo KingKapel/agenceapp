@@ -1,4 +1,4 @@
-package com.example.qualite_agence
+package com.example.resolva
 
 import io.flutter.embedding.android.FlutterActivity
 

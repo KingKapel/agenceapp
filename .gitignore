@@ -1,5 +1,6 @@
 backend/node_modules/
 backend/.env
+frontend/.env
 backend/uploads/
 frontend/.dart_tool/
 frontend/build/
